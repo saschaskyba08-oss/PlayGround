@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Forsaken 2D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090a12;font-family:Arial,Helvetica,sans-serif;color:#fff;touch-action:none}canvas{display:block;width:100%;height:100%;image-rendering:pixelated}.ui{position:absolute;inset:0;pointer-events:none}.top{position:absolute;top:18px;left:50%;transform:translateX(-50%);text-align:center}.top h1{margin:0;font-size:14px;letter-spacing:5px;text-transform:uppercase;color:#9fb3c7}.top b{display:block;font-size:24px;margin-top:3px;text-shadow:0 3px #1a1c25}.bars{position:absolute;top:18px;left:18px;width:220px}.bar-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}.label{width:58px;font-size:11px;font-weight:800;text-transform:uppercase}.bar{height:10px;flex:1;background:#20212a;border:2px solid #090a10;box-shadow:0 2px 8px #000}.fill{height:100%;width:100%;background:#65dcb1}.fill.health{background:#df4d61}.fill.stamina{background:#50d0df}.kills{position:absolute;right:20px;top:18px;text-align:right;font-size:12px;color:#bac2cd}.kills b{display:block;font-size:24px;color:#fff}.controls{position:absolute;left:18px;bottom:18px;display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,58px);gap:6px;pointer-events:none}.pad{border:2px solid #7c8290;border-radius:14px;background:#242733cc;display:grid;place-items:center;font-size:22px;font-weight:bold;color:#cdd3dc;pointer-events:auto;user-select:none}.pad:active,.pad.on{background:#626879;color:#fff}.pad.up{grid-column:2}.pad.left{grid-column:1;grid-row:2}.pad.down{grid-column:2;grid-row:2}.pad.right{grid-column:3;grid-row:2}.actions{position:absolute;right:18px;bottom:18px;display:flex;gap:10px;pointer-events:none}.action{pointer-events:auto;width:72px;height:72px;border:3px solid #6d7180;border-radius:50%;background:#252936dd;color:#fff;font-size:11px;font-weight:900;text-transform:uppercase;display:grid;place-items:center;text-align:center;user-select:none}.action:active,.action.on{transform:scale(.94);background:#8b4b61}.action.cool{filter:grayscale(.8);opacity:.65}.panel{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle,#171927d9,#090a12f2);pointer-events:auto}.panel.hidden{display:none}.card{text-align:center;max-width:520px;padding:28px}.card h1{font-size:64px;line-height:.9;margin:0 0 12px;text-transform:uppercase;text-shadow:5px 5px #5b2140}.card h1 span{display:block;color:#d84b67;font-size:18px;letter-spacing:12px;text-shadow:none;margin-bottom:12px}.card p{color:#adb4c1;line-height:1.6}.card button{margin-top:14px;border:2px solid #dce2e8;border-radius:6px;background:#d84b67;color:#fff;padding:14px 28px;font-size:15px;font-weight:900;text-transform:uppercase;cursor:pointer;box-shadow:0 6px 0 #74243a}.card button:active{transform:translateY(4px);box-shadow:0 2px 0 #74243a}@media(max-width:700px){.bars{top:8px;left:8px;width:170px}.kills{top:8px;right:8px}.top{top:8px}.top h1{display:none}.top b{font-size:16px}.controls{transform:scale(.78);transform-origin:bottom left}.actions{transform:scale(.78);transform-origin:bottom right}.card h1{font-size:44px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="ui">
+<div class="bars"><div class="bar-row"><div class="label">Leben</div><div class="bar"><div id="health" class="fill health"></div></div></div><div class="bar-row"><div class="label">Ausdauer</div><div class="bar"><div id="stamina" class="fill stamina"></div></div></div></div>
+<div class="top"><h1>Forsaken 2D</h1><b id="time">01:30</b></div>
+<div class="kills">FLUCHT<br><b id="escaped">0 / 3</b></div>
+<div class="controls"><div id="up" class="pad up">▲</div><div id="left" class="pad left">◀</div><div id="down" class="pad down">▼</div><div id="right" class="pad right">▶</div></div>
+<div class="actions"><div id="ability" class="action">Schatten<br>Dash</div><div id="sprint" class="action">Sprint</div></div>
+<div id="start" class="panel"><div class="card"><h1><span>Forsaken</span>2D SURVIVAL</h1><p>Schließe die drei Generatoren ab und entkomm dem Jäger.<br>WASD / Pfeiltasten zum Bewegen · Shift zum Sprinten · Leertaste für Schatten-Dash</p><button id="play">Jagd starten</button></div></div>
+<div id="end" class="panel hidden"><div class="card"><h1 id="endTitle">Entkommen!</h1><p id="endText"></p><button id="again">Nochmal</button></div></div>
+</div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');let W,H,scale=1;
+function resize(){W=innerWidth;H=innerHeight;canvas.width=W;canvas.height=H;scale=Math.min(W/1200,H/700)}addEventListener('resize',resize);resize();
+const keys={},touch={};addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLowerCase():e.key]=true;if(e.code==='Space')touch.dash=true});addEventListener('keyup',e=>{keys[e.key.toLower?e.key.toLowerCase():e.key]=false});
+for(const id of ['up','down','left','right','ability','sprint']){const el=document.getElementByById(id);const on=e=>{e.prevent.preventDefault?e.prevent.preventDefault():e.preventDefault();touch[id]=true;el.classList.add('on')};const off=e=>{touch[id]=false;el.classList.remove('on')};el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointerleave',off)}
+let running=false,won=false,startTime=0,elapsed=90,last=0,shake=0;
+const player={x:600,y:350,r:13,hp:100,stamina:100,inv:0,dash:0,face:1,step:0};
+let hunter={x:150,y:540,r:18,active:false,stun:0};
+const map={w:1200,h:700};
+const pillars=[{x:250,y:170,r:42},{x:930,y:170,r:38},{x:500,y:520,r:36},{x:780,y:470,r:50},{x:1030,y:590,r:42},{x:95,y:390,r:32},{x:650,y:250,r:30}];
+const gens=[{x:220,y:260,p:0},{x:960,y:360,p:0},{x:570,y:600,p:0}];
+function reset(){player.x=600;player.y=350;player.hp=100;player.stamina=100;player.inv=0;hunter.x=150;hunter.y=540;hunter.active=false;hunter.stun=0;gens.forEach(g=>g.p=0);elapsed=90;startTime=performance.now();won=false;document.getElementById('end').classList.add('hidden')}
+function begin(){reset();running=true;document.getElementById('start').classList.add('hidden');last=performance.now()}
+document.getElementById('play').onclick=begin;document.getElementById('again').onclick=begin;
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function blocked(x,y,r=12){for(const p of pillars)if(Math.hypot(x-p.x,y-p.y)<r+p.r)return true;return x<25||x>1175||y<25||y>675}
+function update(dt){if(!running)return;elapsed-=dt;if(elapsed<=0){end(false,'Die Zeit ist abgelaufen.');return}let dx=(keys.d||keys.arrowright||touch.right?1:0)-(keys.a||keys.arrowleft||touch.left?1:0),dy=(keys.s||keys.arrowdown||touch.down?1:0)-(keys.w||keys.arrowup||touch.up?1:0);let l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;if(dx)player.face=dx>0?1:-1;
+ const sprint=(keys.shift||touch.sprint)&&player.stamina>4&&l;let speed=sprint?220:145;if(sprint)player.stamina-=28*dt;else player.stamina=Math.min(100,player.stamina+18*dt);
+ if(touch.dash&&player.dash<=0&&player.stamina>=20){player.dash=.18;player.inv=.5;player.stamina-=20;touch.dash=false}if(player.dash>0){player.dash-=dt;speed=520}else if(player.inv>0)player.inv-=dt;
+ let nx=player.x+dx*speed*dt,ny=player.y+dy*speed*dt;if(!blocked(nx,player.y,player.r))player.x=nx;if(!blocked(player.x,ny,player.r))player.y=ny;if(l)player.step+=dt*speed*.08;
+ for(const g of gens){if(dist(player,g)<45){if(keys[' ']||touch.ability){g.p=Math.min(100,g.p+28*dt);shake=3}else g.p=Math.max(0,g.p-2*dt)}}
+ if(gens.every(g=>g.p>=100)){won=true;hunter.active=false}
+ if(gens.filter(g=>g.p>=100).length>=1&&!hunter.active)hunter.active=true;
+ if(hunter.active&&hunter.stun<=0){let hx=player.x-hunter.x,hy=player.y-hunter.y,ll=Math.hypot(hx,hy)||1,hx/=ll;hy/=ll;let hs=95+elapsed<30?18:0,nx=hunter.x+hx*hs*dt,ny=hunter.y+hy*hs*dt;if(!blocked(nx,hunter.y,hunter.r))hunter.x=nx;if(!blocked(hunter.x,ny,hunter.r))hunter.y=ny;if(dist(player,hunter)<28&&player.inv<=0){player.hp-=25;player.inv=1.2;shake=12;if(player.hp<=0)end(false,'Der Jäger hat dich erwischt.')}}else if(hunter.stun>0)hunter.stun-=dt;
+ document.getElementById('health').style.width=player.hp+'%';document.getElementById('stamina').style.width=player.stamina+'%';document.getElementById('escaped').textContent=gens.filter(g=>g.p>=100).length+' / 3';document.getElementById('time').textContent=''+Math.floor(elapsed/60).toString().padStart(2,'0')+':'+Math.floor(elapsed%60).toString().padStart(2,'0');document.getElementById('ability').classList.toggle('cool',player.dash>0||player.stamina<20);
+}
+function end(win,text){running=false;const p=document.getElementById('end');p.classList.remove('hidden');document.getElementById('endTitle').textContent=win?'Entkommen!':'Gefangen';document.getElementById('endText').textContent=text}
+function draw(){ctx.save();ctx.clearRect(0,0,W,H);ctx.translate(W/2-map.w*scale/2,H/2-map.h*scale/2);ctx.scale(scale,scale);if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.88}
+ctx.fillStyle='#11131c';ctx.fillRect(0,0,map.w,map.h);ctx.strokeStyle='#1a1d28';ctx.lineWidth=2;for(let x=0;x<map.w;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,map.h);ctx.stroke()}for(let y=0;y<map.h;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(map.w,y);ctx.stroke()}ctx.fillStyle='#171923';ctx.fillRect(0,0,map.w,22);ctx.fillRect(0,678,map.w,22);ctx.fillRect(0,0,22,map.h);ctx.fillRect(1178,0,22,map.h);
+for(const p of pillars){ctx.fillStyle='#090a10';ctx.beginPath();ctx.arc(p.x+7,p.y+9,p.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#303442';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#242732';ctx.beginPath();ctx.arc(p.x,p.y,p.r*.72,0,Math.PI*2);ctx.fill();ctx.fillStyle='#3b4050';ctx.fillRect(p.x-p.r*.18,p.y-p.r*.55,p.r*.36,p.r*1.1)}
+for(const g of gens){ctx.fillStyle='#090a10';ctx.fillRect(g.x-18,g.y-15,36,30);ctx.fillStyle=g.p>=100?'#63d6af':'#5a6070';ctx.fillRect(g.x-14,g.y-11,28,22);ctx.fillStyle='#20232d';ctx.fillRect(g.x-9,g.y-8,18,16);ctx.fillStyle='#e0b65a';ctx.fillRect(g.x-11,g.y-25,g.p*.22,4);ctx.strokeStyle='#d9dce4';ctx.strokeRect(g.x-11,g.y-25,22,4);ctx.fillStyle='#1b1d27';ctx.fillRect(g.x-5,g.y-5,10,10)}
+// player original character
+ctx.save();ctx.translate(player.x,player.y);if(player.inv>0&&Math.floor(player.inv*12)%2)ctx.globalAlpha=.35;ctx.scale(player.face,1);ctx.fillStyle='#080910';ctx.fillRect(-10,12,7,12);ctx.fillRect(3,12,7,12);ctx.fillStyle='#bd3c63';ctx.fillRect(-12,-8,24,22);ctx.fillStyle='#20233a';ctx.fillRect(-12,8,24,5);ctx.fillStyle='#e7bd9a';ctx.fillRect(-8,-21,16,14);ctx.fillStyle='#20232f';ctx.fillRect(-9,-24,18,6);ctx.fillRect(-9,-20,5,8);ctx.fillStyle='#10121c';ctx.fillRect(3,-17,3,3);ctx.restore();
+// hunter
+if(hunter.active||player.hp<100){ctx.save();ctx.translate(hunter.x,hunter.y);ctx.fillStyle='#080910';ctx.fillRect(-13,14,8,13);ctx.fillRect(5,14,8,13);ctx.fillStyle='#1a1821';ctx.fillRect(-16,-10,32,27);ctx.fillStyle='#311b28';ctx.fillRect(-13,-19,26,14);ctx.fillStyle='#d84b67';ctx.fillRect(-9,-16,4,3);ctx.fillRect(5,-16,4,3);ctx.fillStyle='#090a10';ctx.fillRect(-19,-5,5,25);ctx.fillRect(14,-5,5,25);ctx.restore()}
+ctx.restore();}
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script>
+</body>
+</html>
